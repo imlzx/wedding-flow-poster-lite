@@ -3,19 +3,21 @@ name: wedding-flow-poster-lite
 description: Use when a user provides messy wedding workflow notes, voice-transcribed ceremony text, or an execution rundown and wants a clean wedding flow poster.
 ---
 
-# Wedding Flow Poster Lite
+# Wedding Flow Poster Lite v1.2.0
 
 ## Overview
 Turn messy wedding notes into a **poster-ready flow**, ask the user to confirm it, then render the confirmed content through the bundled deterministic renderer.
 
 Core contract:
 
-**clean to poster content → confirm → serialize confirmed data → run bundled renderer → return PNG**
+**RAW → CLEAN → confirm text → render preview → confirm or replace background → final PNG**
+
+This is a standalone Agent Skill; no website, account, API or image-generation service is needed.
 
 This Skill is not a wedding brief, execution sheet, meeting summary, or planning document.
 
 ## Stage 1 — Produce a poster-ready clean draft
-Read only the user-provided text/files. Extract only information that can appear on the Lite poster:
+Read only the user-provided text/files (including readable screenshots). Preserve RAW separately from CLEAN. Before extraction, read `references/content-rules.md`, `references/wedding-terminology.md` and `references/conflict-rules.md`. Extract only information that can appear on the Lite poster:
 
 - couple names;
 - wedding date;
@@ -25,7 +27,7 @@ Read only the user-provided text/files. Extract only information that can appear
 - ordered wedding flow item names;
 - optional After Party items only when explicitly supplied.
 
-Clean fillers, duplicate wording, obvious speech-to-text noise, punctuation, and overly long phrases. Preserve facts and order. Do not invent missing steps or times.
+Clean fillers, duplicate wording, obvious speech-to-text noise, punctuation, and overly long phrases. Preserve facts, formal events and source order; retain legitimate repeated actions. Trace each fact and action to RAW. Never promote proposals, cancelled steps or descriptive mentions into confirmed events. Resolve material conflicts before rendering; ask only necessary questions. Normalize complete dates to YYYY.MM.DD and times to HH:MM; never infer lunch/dinner from a clock time.
 
 ### Content clarity
 The first response must be **short, visual, and poster-oriented**, not exhaustive.
@@ -64,7 +66,7 @@ Do **not** create extra sections such as `来宾信息`, `婚礼想法`, `音乐
 
 Omit unknown optional metadata instead of inventing it.
 
-Show the **complete cleaned poster draft** and wait. Do not render before explicit confirmation, even if the first message says “直接生成”. If the user changes anything, show the complete updated poster draft and wait for confirmation again.
+Show the **complete cleaned poster draft** and wait. Do not render before explicit confirmation, even if the first message says “直接生成”. If the user changes anything, preserve unrelated content and show the complete updated poster draft; wait for confirmation again. Before confirmation, check the 24-item combined ceiling (including After Party), 16-character item limit and actual layout capacity. Never delete a genuine event to fit; seek an agreed rewrite or separate posters if required.
 
 ## Stage 2 — Use only the bundled renderer
 After the user confirms the latest cleaned draft, serialize the confirmed content to JSON. Example:
@@ -88,11 +90,23 @@ Optional fields (`eventLabel`, `afterPartyItems`) must be omitted when the user 
 ### Renderer ownership — hard rule
 Do **not** hand-write a new poster HTML/CSS file in Chat, Work, or another agent environment. Do **not** improvise layout order.
 
-Always invoke the bundled renderer:
+Always invoke the bundled renderer. From the installed Skill directory, render a preview after text confirmation:
 
 ```bash
-python scripts/render_poster.py confirmed.json output.png
+python scripts/render_poster.py confirmed.json preview.png
 ```
+
+Show the preview as an accessible image. Ask the operator: “是否保留这个简易背景？如果想更换，请上传你自己的背景图。” The bundled warm-white paper is a simple preview background, not a theme library. Wait for an explicit background decision before calling the result final. If the operator already supplied a background, use it on request instead of asking for a second upload. Never generate or fetch a replacement background on the operator's behalf.
+
+To replace the background without changing confirmed text or layout:
+
+```bash
+python scripts/render_poster.py confirmed.json output.png --background /path/to/user-background.png
+```
+
+If the operator explicitly accepts the preview background, the preview may be delivered as final without rerendering. A supplied background must be an opaque single-frame PNG/JPEG/WebP, preferably 9:16 and at least 1080×1920. Resize proportionally; if its ratio differs, ask for a 9:16 replacement or approval of center-cropping, then pass `--allow-center-crop`. Never stretch, silently crop, recolor or invent background content. If the fixed dark text is hard to read, ask for a more suitable background rather than changing the locked typography. Background-only changes preserve confirmed text; text-only changes preserve the selected background and require text reconfirmation. Once a background is chosen, later revisions may preview on that same background; do not reset it without request.
+
+Requires Python 3, Pillow, Playwright + Chromium and an installed CJK font. If rendering or dependencies fail, report the blocker; never improvise another layout.
 
 The bundled renderer is the single source of truth for:
 - vertical order;
@@ -124,7 +138,7 @@ After Party 正文（严格按确认顺序）
 
 Never reverse it. Never use `column-reverse`, CSS `order`, bottom anchoring, or any equivalent mechanism.
 
-## Layout spec v1.1
+## Layout spec v1.2 (unchanged typography)
 The detailed executable reference is `references/layout-spec.md`. Core rules:
 
 - 1080×1920, 9:16;
@@ -152,15 +166,15 @@ The renderer must keep layers separate:
 1. confirmed structured content;
 2. HTML/CSS real-text rendering;
 3. transparent PNG typography layer;
-4. bundled warm-white paper background layer;
+4. bundled simple preview background or operator-supplied background layer;
 5. pixel-level alpha composite;
 6. final 1080×1920 PNG;
-7. check order and bounds before returning.
+7. check order, bounds, actual characters, legibility and agreement with the confirmed draft before returning.
 
 Never send background + text back through an image-generation model.
 
 ## Output
-Return the final PNG as an accessible attachment/link. Do not expose a temporary path as the only delivery method.
+Return the preview as an accessible image and ask for the background decision. Return the final PNG only after that decision; do not expose a temporary path as the only delivery method.
 
 ## Never do
 - Never turn the source into a comprehensive wedding brief.
@@ -169,5 +183,5 @@ Return the final PNG as an accessible attachment/link. Do not expose a temporary
 - Never skip the confirmation gate.
 - Never hand-author a replacement poster layout instead of using the renderer.
 - Never reverse the top-to-bottom order.
-- Never offer background/font/theme choices in Lite.
+- Never offer a theme/font library or generate a background. Only offer keeping the simple preview background or uploading the operator's own image.
 - Never use production Poster Workspace services, secrets, or customer data.

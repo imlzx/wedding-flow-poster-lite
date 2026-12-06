@@ -1,13 +1,13 @@
 # Wedding Flow Poster Lite
 
-把杂乱的婚礼资料交给 AI：**先清洗成简洁流程 → 你确认 → 再生成海报**。
+把杂乱的婚礼资料交给 AI：**先清洗 → 确认文字 → 简易背景预览 → 保留或上传自己的背景 → 最终海报**。
 
 ## 使用方式
 
 把下面这条安装命令，直接发给支持安装 Skill 的 **Codex、WorkBuddy、Claude 等 AI Agent**：
 
 ```bash
-npx skills add langzhaoxuan666-sys/wedding-flow-poster-lite
+npx skills add imlzx/wedding-flow-poster-lite
 ```
 
 安装完成后，把你的婚礼流程、主持流程、语音转文字记录或其他杂乱资料直接发给 AI，然后告诉它使用 **wedding-flow-poster-lite** 整理并生成流程海报。
@@ -18,19 +18,24 @@ npx skills add langzhaoxuan666-sys/wedding-flow-poster-lite
 发送婚礼资料
 → AI 清洗成简洁流程
 → 你确认文字与顺序
-→ AI 生成 9:16 流程海报
+→ AI 用简易背景生成 9:16 预览
+→ 你选择保留或上传自己的背景
+→ AI 合成最终海报
 ```
 
 > 不同 AI Agent 的 Skill 安装方式可能略有差异；如果 Agent 支持从 GitHub 安装 Skill，直接把上面的命令发给它即可。
 
-## 两步完成
+## v1.2.0 使用流程
 
 1. AI 只整理海报需要的内容：新人、日期、时间、地点、简洁流程；
-2. 确认后调用固定 renderer，用真实 HTML/CSS 文字 + 暖白纸张背景生成 1080×1920 PNG。
+2. 文字确认后调用固定 renderer，用真实 HTML/CSS 文字 + 简易暖白背景生成 1080×1920 预览；
+3. 选择保留该背景或上传自己的背景图，固定排版不变，输出最终 PNG。
 
 不会把伴郎递麦、督导提醒、服装、音乐、来宾人数、准备物品等执行信息塞进海报。
 
-## v1.1 排版锁定
+## v1.2 专业规则与排版锁定
+
+新增正式流程识别、婚礼术语辨析、信息状态与冲突校验、真实重复环节保留、原文追溯。详见 `references/`。
 
 本版修复跨环境排版不一致问题：Chat / Work 都不得自行写一套 HTML。确认后必须调用 bundled renderer。
 
@@ -59,7 +64,15 @@ python scripts/render_poster.py examples/confirmed.json output.png \
   --background-layer background.png
 ```
 
-需要 Python Playwright + Chromium 与 Pillow。
+上传自己的背景时：
+
+```bash
+python scripts/render_poster.py examples/confirmed.json output.png --background my-background.png
+```
+
+支持不透明单帧 PNG/JPEG/WebP，建议 1080×1920 或更高的 9:16 图片。非 9:16 图片须经用户同意才可用 `--allow-center-crop`。默认命令生成预览；只有用户确认背景后才能作为最终稿交付。
+
+需要 Python 3、Playwright + Chromium、Pillow 和可用中文字体。
 
 ## License
 

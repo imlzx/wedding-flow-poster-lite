@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 PAPER_ASSET = ROOT / 'assets' / 'warm-white-paper.svg'
@@ -259,7 +259,24 @@ def _launch_browser(playwright):
     raise RuntimeError('Unable to launch Chromium via Playwright: ' + ' | '.join(errors[-3:]))
 
 
-def render_layers(text_html, output_path: Path, text_layer_path=None, background_layer_path=None):
+def prepare_user_background(path: Path, allow_center_crop=False):
+    with Image.open(path) as source:
+        if source.format not in {'PNG', 'JPEG', 'WEBP'} or getattr(source, 'n_frames', 1) != 1:
+            raise ValueError('Background must be a single-frame PNG, JPEG or WebP image.')
+        image = ImageOps.exif_transpose(source).convert('RGBA')
+    if image.getchannel('A').getextrema() != (255, 255):
+        raise ValueError('Background must be opaque; supply a flattened background.')
+    width, height = image.size
+    if width * CANVAS_H != height * CANVAS_W:
+        if not allow_center_crop:
+            raise ValueError('Background is not 9:16; supply a 9:16 image or obtain consent for --allow-center-crop.')
+        return ImageOps.fit(image, (CANVAS_W, CANVAS_H), method=Image.Resampling.LANCZOS)
+    return image.resize((CANVAS_W, CANVAS_H), Image.Resampling.LANCZOS)
+
+
+def render_layers(text_html, output_path: Path, text_layer_path=None, background_layer_path=None,
+                  background_path=None, allow_center_crop=False):
+    custom_background = prepare_user_background(background_path, allow_center_crop) if background_path else None
     try:
         from playwright.sync_api import sync_playwright
     except Exception as exc:
@@ -312,12 +329,15 @@ def render_layers(text_html, output_path: Path, text_layer_path=None, background
                 bg_png = tmp / 'background-layer.png'
                 page.screenshot(path=str(text_png), full_page=False, omit_background=True)
 
-                bg_page = browser.new_page(viewport={'width': CANVAS_W, 'height': CANVAS_H}, device_scale_factor=1)
-                try:
-                    bg_page.set_content(build_background_html(), wait_until='load')
-                    bg_page.screenshot(path=str(bg_png), full_page=False)
-                finally:
-                    bg_page.close()
+                if custom_background is not None:
+                    custom_background.save(bg_png, format='PNG')
+                else:
+                    bg_page = browser.new_page(viewport={'width': CANVAS_W, 'height': CANVAS_H}, device_scale_factor=1)
+                    try:
+                        bg_page.set_content(build_background_html(), wait_until='load')
+                        bg_page.screenshot(path=str(bg_png), full_page=False)
+                    finally:
+                        bg_page.close()
 
                 background = Image.open(bg_png).convert('RGBA')
                 text_layer = Image.open(text_png).convert('RGBA')
@@ -353,14 +373,21 @@ def main():
     parser.add_argument('--html', type=Path, help='Optionally save the transparent text-layer HTML.')
     parser.add_argument('--text-layer', type=Path, help='Optionally save the transparent PNG text layer.')
     parser.add_argument('--background-layer', type=Path, help='Optionally save the rasterized background layer.')
+    parser.add_argument('--background', type=Path, help='Operator-supplied opaque PNG/JPEG/WebP; omit for simple preview.')
+    parser.add_argument('--allow-center-crop', action='store_true', help='Allow center crop of the operator background only with their consent.')
     args = parser.parse_args()
+    if args.allow_center_crop and not args.background:
+        parser.error('--allow-center-crop requires --background')
+    if args.background and args.background.resolve() in {p.resolve() for p in [args.output_png, args.html, args.text_layer, args.background_layer] if p is not None}:
+        parser.error('Output must not overwrite the supplied background.')
 
     data = json.loads(args.input_json.read_text(encoding='utf-8'))
     text_html = build_text_html(data)
     if args.html:
         args.html.parent.mkdir(parents=True, exist_ok=True)
         args.html.write_text(text_html, encoding='utf-8')
-    render_layers(text_html, args.output_png, args.text_layer, args.background_layer)
+    render_layers(text_html, args.output_png, args.text_layer, args.background_layer,
+                  args.background, args.allow_center_crop)
     print(args.output_png)
 
 
