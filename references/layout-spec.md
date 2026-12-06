@@ -1,4 +1,4 @@
-# Wedding Flow Poster Lite — Layout Spec v1.1
+# Wedding Flow Poster Lite — Layout Spec v1.2
 
 ## Canvas and layering
 - Canvas: 1080 × 1920 px, 9:16.
@@ -88,3 +88,12 @@ Preferred stack:
 - Prefer 2–10 Chinese characters, maximum 16.
 - Keep confirmed order exactly.
 - No backstage notes, staff reminders, parenthetical instructions, props handling, or semicolon-separated sub-actions.
+
+## Preview and custom background
+- Bundled warm-white paper is for the initial preview; final only when accepted by the operator. Alternatively upload an opaque single-frame PNG/JPEG/WebP.
+- Proportional resize to 1080×1920; non-9:16 requires explicit crop permission. No stretching or automatic image editing. Preserve the confirmed typography and layer order.
+- Fixed dark typography requires a sufficiently light, quiet background. Inspect actual preview; ask for a replacement if unreadable.
+
+## Capacity and delivery
+- Main and After Party combined: maximum 24 items; each at most 16 characters. Actual geometry can fit fewer. Minimum whole-system scale: 82%; reject overflow. Never delete confirmed events to fit. Ask for approved shortening or separate posters.
+- Check exact text, sequence, missing glyphs, clipping, visual legibility and chosen background before delivery. No final before both text and background decisions.

@@ -79,3 +79,38 @@ for name, items in CASES.items():
     assert bbox[3] <= 1695, (name, bbox)
 
 print('PASS: short/medium/long use separate layers, 1080x1920 output, top anchor and bottom safety')
+
+# User-supplied image: exact aspect, preview fallback remains available.
+custom = TMP / 'custom-source.png'
+Image.new('RGB', (540, 960), (231, 220, 202)).save(custom)
+assert renderer.prepare_user_background(custom).size == (1080, 1920)
+custom_out = TMP / 'custom-final.png'
+custom_text = TMP / 'custom-text.png'
+custom_bg = TMP / 'custom-bg.png'
+result = subprocess.run([sys.executable, str(RENDERER), str(TMP / 'short.json'), str(custom_out),
+    '--background', str(custom), '--text-layer', str(custom_text), '--background-layer', str(custom_bg)],
+    capture_output=True, text=True)
+assert result.returncode == 0, result.stderr or result.stdout
+assert png_size(custom_out) == (1080, 1920)
+assert Image.open(custom_bg).convert('RGB').getpixel((0, 0)) == (231, 220, 202)
+assert Image.open(custom_text).convert('RGBA').tobytes() == Image.open(TMP / 'short-text.png').convert('RGBA').tobytes()
+assert Image.open(custom_out).getpixel((0, 0)) == (231, 220, 202)
+
+wrong = TMP / 'square.png'
+Image.new('RGB', (300, 300), 'white').save(wrong)
+try:
+    renderer.prepare_user_background(wrong)
+except ValueError:
+    pass
+else:
+    raise AssertionError('unexpected automatic crop')
+assert renderer.prepare_user_background(wrong, True).size == (1080, 1920)
+transparent = TMP / 'transparent.png'
+Image.new('RGBA', (90, 160), (255, 255, 255, 100)).save(transparent)
+try:
+    renderer.prepare_user_background(transparent)
+except ValueError:
+    pass
+else:
+    raise AssertionError('unexpected transparent background acceptance')
+print('PASS: supplied background, same text layer, explicit crop consent and opacity guard')
